@@ -1,14 +1,24 @@
 import { z } from 'zod';
 import { isIP } from 'node:net';
+
+export function normalizedHost(hostname: string): string {
+  return hostname.toLowerCase().replace(/\.+$/, '');
+}
+
+export function isBlockedPublicHost(hostname: string): boolean {
+  const host = normalizedHost(hostname);
+  return !host.includes('.') || isIP(host) !== 0 || host.includes(':') ||
+    /(^|\.)(localhost|local|internal|test|example|invalid)$/.test(host) ||
+    host === 'metadata.google.internal';
+}
+
 export function publicLink(value: string): boolean {
   try {
     const u = new URL(value);
-    const host = u.hostname.toLowerCase();
-    return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
-      host.includes('.') && !isIP(host) && !host.includes(':') &&
-      !/(^|\.)(localhost|local|internal|test|example|invalid)$/.test(host) &&
-      !['metadata.google.internal'].includes(host);
-  } catch { return false; }
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port && !isBlockedPublicHost(u.hostname);
+  } catch {
+    return false;
+  }
 }
 const text = (max:number, min=1) => z.string().trim().min(min).max(max).refine(s=>!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s),'Remove control characters.');
 export const submissionSchema = z.object({
